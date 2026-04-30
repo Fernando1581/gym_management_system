@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Auth;
 
 class MemberController extends Controller
 {
-    // Display the Member Portal (requires login)
     public function index()
     {
         $user = Auth::user();
@@ -25,13 +24,11 @@ class MemberController extends Controller
         return view('member-portal', compact('member'));
     }
 
-    // Show the Registration Form
     public function showRegistration()
     {
         return view('registration');
     }
 
-    // Process the Registration
     public function storeRegistration(Request $request)
     {
         $validated = $request->validate([
@@ -42,32 +39,34 @@ class MemberController extends Controller
             'password' => 'required|confirmed|min:8',
         ]);
 
-        $memberId = 'FC-' . strtoupper(Str::random(6));
+        try {
+            $memberId = 'FC-' . strtoupper(Str::random(6));
 
-        $user = User::create([
-            'name' => $validated['first_name'] . ' ' . $validated['last_name'],
-            'email' => $validated['email'],
-            'password' => bcrypt($validated['password']),
-            'phone' => $validated['phone'],
-            'member_id' => $memberId,
-        ]);
+            $user = User::create([
+                'name' => $validated['first_name'] . ' ' . $validated['last_name'],
+                'email' => $validated['email'],
+                'password' => bcrypt($validated['password']),
+                'phone' => $validated['phone'],
+                'member_id' => $memberId,
+            ]);
 
-        // Only basic info - plan data goes in member_plans table
-        $member = Member::create([
-            'first_name' => $validated['first_name'],
-            'last_name' => $validated['last_name'],
-            'phone_number' => $validated['phone'],
-            'email' => $validated['email'],
-        ]);
+            $member = Member::create([
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'phone_number' => $validated['phone'],
+                'email' => $validated['email'],
+            ]);
 
-        Auth::login($user);
-        return redirect()->route('member.portal');
+            Auth::login($user);
+            return redirect()->route('member.portal');
+            
+        } catch (\Exception $e) {
+            return back()->withErrors(['email' => 'This email is already registered.'])->withInput();
+        }
     }
 
-    // Update member plan from admin dashboard
     public function updatePlan(Request $request, $id)
     {
-        // Create plan record in member_plans table (linked by member_id)
         MemberPlan::create([
             'member_id' => $id,
             'membership_plan' => $request->plan,
@@ -89,7 +88,6 @@ class MemberController extends Controller
             'email' => $request->email,
         ]);
         
-        // Also update the user account
         $user = User::where('email', $member->email)->first();
         if ($user) {
             $user->update([
@@ -111,7 +109,7 @@ class MemberController extends Controller
         return redirect()->route('members.index')->with('success', 'Member updated successfully!');
     }
 
-    // Logout Function
+    // Logout
     public function logout()
     {
         Auth::logout();
